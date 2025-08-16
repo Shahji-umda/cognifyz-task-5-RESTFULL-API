@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Integration Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .loading-spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            border-top: 4px solid #3b82f6;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s ease;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .slide-in {
+            animation: slideIn 0.3s ease-out forwards;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-blue-600 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center">
+                    <i class="fas fa-server text-2xl mr-2"></i>
+                    <span class="text-xl font-bold">API Dashboard</span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="#" class="px-3 py-2 rounded-md text-sm font-medium bg-blue-700">Dashboard</a>
+                        <a href="#" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-blue-500">Documentation</a>
+                        <a href="#" class="px-3 py-2 rounded-md text-sm font-medium hover:bg-blue-500">Settings</a>
+                    </div>
+                </div>
+                <div class="md:hidden">
+                    <button id="mobile-menu-button" class="text-white focus:outline-none">
+                        <i class="fas fa-bars text-xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile menu -->
+        <div id="mobile-menu" class="hidden md:hidden bg-blue-700">
+            <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+                <a href="#" class="block px-3 py-2 rounded-md text-base font-medium bg-blue-600">Dashboard</a>
+                <a href="#" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-blue-500">Documentation</a>
+                <a href="#" class="block px-3 py-2 rounded-md text-base font-medium hover:bg-blue-500">Settings</a>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-col md:flex-row gap-6">
+            <!-- Sidebar -->
+            <div class="w-full md:w-1/4">
+                <div class="bg-white rounded-lg shadow p-4">
+                    <h2 class="text-lg font-semibold mb-4">API Endpoints</h2>
+                    <ul class="space-y-2">
+                        <li>
+                            <button onclick="fetchData('users')"
+                                class="w-full text-left px-3 py-2 rounded hover:bg-gray-100 flex items-center">
+                                <i class="fas fa-users mr-2 text-blue-500"></i>
+                                <span>GET /users</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button onclick="fetchData('posts')"
+                                class="w-full text-left px-3 py-2 rounded hover:bg-gray-100 flex items-center">
+                                <i class="fas fa-newspaper mr-2 text-green-500"></i>
+                                <span>GET /posts</span>
+                            </button>
+                        </li>
+                        <li>
+                            <button onclick="fetchData('products')"
+                                class="w-full text-left px-3 py-2 rounded hover:bg-gray-100 flex items-center">
+                                <i class="fas fa-shopping-bag mr-2 text-purple-500"></i>
+                                <span>GET /products</span>
+                            </button>
+                        </li>
+                    </ul>
+
+                    <h2 class="text-lg font-semibold mt-6 mb-4">Create New</h2>
+                    <button onclick="openCreateModal()"
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded flex items-center justify-center">
+                        <i class="fas fa-plus mr-2"></i>
+                        <span>Add New Item</span>
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-lg shadow p-4 mt-6">
+                    <h2 class="text-lg font-semibold mb-4">API Status</h2>
+                    <div class="flex items-center">
+                        <div id="api-status-indicator" class="w-3 h-3 rounded-full bg-green-500 mr-2"></div>
+                        <span id="api-status-text">API is online</span>
+                    </div>
+                    <div class="mt-4">
+                        <p class="text-sm text-gray-600">Last checked: <span id="last-checked">Just now</span></p>
+                    </div>
+                    <button onclick="checkApiStatus()"
+                        class="mt-4 text-sm bg-gray-100 hover:bg-gray-200 py-1 px-3 rounded">
+                        <i class="fas fa-sync-alt mr-1"></i> Refresh Status
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Panel -->
+            <div class="w-full md:w-3/4">
+                <div class="bg-white rounded-lg shadow overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gray-200">
+                        <div class="flex justify-between items-center">
+                            <h2 class="text-xl font-semibold">API Response</h2>
+                            <div class="flex space-x-2">
+                                <button id="refresh-btn" onclick="refreshData()"
+                                    class="text-blue-600 hover:text-blue-800">
+                                    <i class="fas fa-sync-alt"></i>
+                                </button>
+                                <div class="relative">
+                                    <button id="view-options-btn" class="text-gray-600 hover:text-gray-800">
+                                        <i class="fas fa-ellipsis-v"></i>
+                                    </button>
+                                    <div id="view-options-menu"
+                                        class="hidden absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg z-10">
+                                        <div class="py-1">
+                                            <button onclick="changeView('table')"
+                                                class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                                <i class="fas fa-table mr-2"></i> Table View
+                                            </button>
+                                            <button onclick="changeView('cards')"
+                                                class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                                <i class="fas fa-th-large mr-2"></i> Card View
+                                            </button>
+                                            <button onclick="changeView('raw')"
+                                                class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                                <i class="fas fa-code mr-2"></i> Raw JSON
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <p id="current-endpoint" class="text-sm text-gray-500 mt-1">No endpoint selected</p>
+                    </div>
+
+                    <!-- Loading State -->
+                    <div id="loading-state" class="hidden p-8 flex flex-col items-center justify-center">
+                        <div class="loading-spinner mb-4"></div>
+                        <p class="text-gray-600">Fetching data from API...</p>
+                    </div>
+
+                    <!-- Error State -->
+                    <div id="error-state" class="hidden p-8 text-center">
+                        <i class="fas fa-exclamation-triangle text-red-500 text-4xl mb-4"></i>
+                        <h3 class="text-xl font-medium text-gray-900 mb-2">Error Loading Data</h3>
+                        <p id="error-message" class="text-gray-600 mb-4">There was an issue connecting to the API.</p>
+                        <button onclick="refreshData()"
+                            class="bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded">
+                            <i class="fas fa-sync-alt mr-2"></i> Try Again
+                        </button>
+                    </div>
+
+                    <!-- Empty State -->
+                    <div id="empty-state" class="hidden p-8 text-center">
+                        <i class="fas fa-database text-gray-400 text-4xl mb-4"></i>
+                        <h3 class="text-xl font-medium text-gray-900 mb-2">No Data Available</h3>
+                        <p class="text-gray-600 mb-4">Select an endpoint to fetch data or create a new item.</p>
+                    </div>
+
+                    <!-- Table View -->
+                    <div id="table-view" class="hidden overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr id="table-headers">
+                                    <!-- Headers will be populated by JavaScript -->
+                                </tr>
+                            </thead>
+                            <tbody id="table-body" class="bg-white divide-y divide-gray-200">
+                                <!-- Data will be populated by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Card View -->
+                    <div id="card-view" class="hidden p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Cards will be populated by JavaScript -->
+                    </div>
+
+                    <!-- Raw JSON View -->
+                    <div id="raw-view" class="hidden p-6">
+                        <pre id="raw-json" class="bg-gray-100 p-4 rounded overflow-x-auto text-sm"></pre>
+                    </div>
+                </div>
+
+                <!-- Pagination -->
+                <div id="pagination" class="hidden mt-4 flex items-center justify-between">
+                    <div>
+                        <p id="pagination-info" class="text-sm text-gray-700"></p>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button id="prev-page"
+                            class="px-3 py-1 rounded border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            Previous
+                        </button>
+                        <button id="next-page"
+                            class="px-3 py-1 rounded border border-gray-300 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50">
+                            Next
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Create Modal -->
+    <div id="create-modal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div
+            class="relative top-20 mx-auto p-5 border w-11/12 md:w-2/3 lg:w-1/2 shadow-lg rounded-md bg-white slide-in">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="text-lg font-semibold">Create New Item</h3>
+                <button onclick="closeCreateModal()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="mt-4">
+                <form id="create-form" class="space-y-4">
+                    <div>
+                        <label for="item-title" class="block text-sm font-medium text-gray-700">Title</label>
+                        <input type="text" id="item-title" name="title"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border">
+                    </div>
+                    <div>
+                        <label for="item-description"
+                            class="block text-sm font-medium text-gray-700">Description</label>
+                        <textarea id="item-description" name="description" rows="3"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border"></textarea>
+                    </div>
+                    <div>
+                        <label for="item-category" class="block text-sm font-medium text-gray-700">Category</label>
+                        <select id="item-category" name="category"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2 border">
+                            <option value="users">User</option>
+                            <option value="posts">Post</option>
+                            <option value="products">Product</option>
+                        </select>
+                    </div>
+                </form>
+            </div>
+            <div class="mt-4 flex justify-end space-x-3 border-t pt-4">
+                <button onclick="closeCreateModal()"
+                    class="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300">
+                    Cancel
+                </button>
+                <button onclick="submitNewItem()" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">
+                    Create Item
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast bg-gray-800 text-white px-4 py-3 rounded shadow-lg">
+        <div class="flex items-center">
+            <i id="toast-icon" class="fas fa-check-circle mr-2"></i>
+            <span id="toast-message">Operation successful</span>
+        </div>
+    </div>
+
+    <script>
+        // Mock API URLs
+        const API_BASE_URL = 'https://jsonplaceholder.typicode.com';
+        const API_ENDPOINTS = {
+            users: '/users',
+            posts: '/posts',
+            products: '/products'
+        };
+
+        // Current state
+        let currentEndpoint = null;
+        let currentView = 'table';
+        let currentData = null;
+        let currentPage = 1;
+        const itemsPerPage = 5;
+
+        // DOM elements
+        const mobileMenuButton = document.getElementById('mobile-menu-button');
+        const mobileMenu = document.getElementById('mobile-menu');
+        const loadingState = document.getElementById('loading-state');
+        const errorState = document.getElementById('error-state');
+        const emptyState = document.getElementById('empty-state');
+        const tableView = document.getElementById('table-view');
+        const cardView = document.getElementById('card-view');
+        const rawView = document.getElementById('raw-view');
+        const tableHeaders = document.getElementById('table-headers');
+        const tableBody = document.getElementById('table-body');
+        const cardContainer = document.getElementById('card-view');
+        const rawJson = document.getElementById('raw-json');
+        const currentEndpointDisplay = document.getElementById('current-endpoint');
+        const pagination = document.getElementById('pagination');
+        const prevPageButton = document.getElementById('prev-page');
+        const nextPageButton = document.getElementById('next-page');
+        const paginationInfo = document.getElementById('pagination-info');
+        const viewOptionsBtn = document.getElementById('view-options-btn');
+        const viewOptionsMenu = document.getElementById('view-options-menu');
+        const createModal = document.getElementById('create-modal');
+        const toast = document.getElementById('toast');
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function () {
+            // Mobile menu toggle
+            mobileMenuButton.addEventListener('click', function () {
+                mobileMenu.classList.toggle('hidden');
+            });
+
+            // View options menu toggle
+            viewOptionsBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                viewOptionsMenu.classList.toggle('hidden');
+            });
+
+            // Close view options when clicking elsewhere
+            document.addEventListener('click', function () {
+                viewOptionsMenu.classList.add('hidden');
+            });
+
+            // Check API status on load
+            checkApiStatus();
+
+            // Show empty state initially
+            showEmptyState();
+        });
+
+        // Fetch data from API
+        function fetchData(endpoint) {
+            currentEndpoint = endpoint;
+            currentPage = 1;
+
+            // Update UI
+            currentEndpointDisplay.textContent = `Currently viewing: ${endpoint}`;
+            showLoadingState();
+            hideErrorState();
+            hideEmptyState();
+
+            // In a real app, this would be a fetch to your own API
+            fetch(`${API_BASE_URL}${API_ENDPOINTS[endpoint]}`)
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    currentData = data;
+                    displayData();
+                    showToast('Data loaded successfully', 'success');
+                })
+                .catch(error => {
+                    console.error('Error fetching data:', error);
+                    showErrorState(error.message);
+                });
+        }
+
+        // Refresh data
+        function refreshData() {
+            if (currentEndpoint) {
+                fetchData(currentEndpoint);
+            }
+        }
+
+        // Display data based on current view
+        function displayData() {
+            if (!currentData || currentData.length === 0) {
+                showEmptyState();
+                return;
+            }
+
+            hideLoadingState();
+
+            // Paginate data
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = startIndex + itemsPerPage;
+            const paginatedData = currentData.slice(startIndex, endIndex);
+
+            // Update pagination info
+            updatePaginationInfo();
+
+            switch (currentView) {
+                case 'table':
+                    displayTableView(paginatedData);
+                    break;
+                case 'cards':
+                    displayCardView(paginatedData);
+                    break;
+                case 'raw':
+                    displayRawView();
+                    break;
+            }
+        }
+
+        // Display data in table view
+        function displayTableView(data) {
+            // Clear previous data
+            tableHeaders.innerHTML = '';
+            tableBody.innerHTML = '';
+
+            // Show table view
+            tableView.classList.remove('hidden');
+            cardView.classList.add('hidden');
+            rawView.classList.add('hidden');
+
+            // Get headers from first item's keys
+            if (data.length > 0) {
+                const headers = Object.keys(data[0]);
+
+                // Create header row
+                headers.forEach(header => {
+                    const th = document.createElement('th');
+                    th.scope = 'col';
+                    th.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider';
+                    th.textContent = header;
+                    tableHeaders.appendChild(th);
+                });
+
+                // Add action column header
+                const actionTh = document.createElement('th');
+                actionTh.scope = 'col';
+                actionTh.className = 'px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider';
+                actionTh.textContent = 'Actions';
+                tableHeaders.appendChild(actionTh);
+
+                // Create data rows
+                data.forEach(item => {
+                    const tr = document.createElement('tr');
+
+                    // Add data cells
+                    headers.forEach(header => {
+                        const td = document.createElement('td');
+                        td.className = 'px-6 py-4 whitespace-nowrap text-sm text-gray-500';
+
+                        // Format nested objects
+                        if (typeof item[header] === 'object' && item[header] !== null) {
+                            td.textContent = JSON.stringify(item[header]);
+                        } else {
+                            td.textContent = item[header];
+                        }
+
+                        tr.appendChild(td);
+                    });
+
+                    // Add action buttons
+                    const actionTd = document.createElement('td');
+                    actionTd.className = 'px-6 py-4 whitespace-nowrap text-sm font-medium';
+
+                    const editButton = document.createElement('button');
+                    editButton.className = 'text-blue-600 hover:text-blue-900 mr-3';
+                    editButton.innerHTML = '<i class="fas fa-edit"></i>';
+                    editButton.onclick = () => editItem(item.id);
+                    actionTd.appendChild(editButton);
+
+                    const deleteButton = document.createElement('button');
+                    deleteButton.className = 'text-red-600 hover:text-red-900';
+                    deleteButton.innerHTML = '<i class="fas fa-trash-alt"></i>';
+                    deleteButton.onclick = () => deleteItem(item.id);
+                    actionTd.appendChild(deleteButton);
+
+                    tr.appendChild(actionTd);
+                    tableBody.appendChild(tr);
+                });
+            }
+
+            // Show pagination if needed
+            if (currentData.length > itemsPerPage) {
+                pagination.classList.remove('hidden');
+            } else {
+                pagination.classList.add('hidden');
+            }
+        }
+
+        // Display data in card view
+        function displayCardView(data) {
+            // Clear previous data
+            cardContainer.innerHTML = '';
+
+            // Show card view
+            cardView.classList.remove('hidden');
+            tableView.classList.add('hidden');
+            rawView.classList.add('hidden');
+
+            // Create cards
+            data.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-lg shadow p-4 border border-gray-200';
+
+                // Get the first few properties to display
+                const properties = Object.entries(item).slice(0, 4);
+
+                // Add title if available
+                if (item.title || item.name) {
+                    const title = document.createElement('h3');
+                    title.className = 'text-lg font-medium mb-2';
+                    title.textContent = item.title || item.name;
+                    card.appendChild(title);
+                }
+
+                // Add other properties
+                properties.forEach(([key, value]) => {
+                    if (key !== 'title' && key !== 'name') {
+                        const propDiv = document.createElement('div');
+                        propDiv.className = 'mb-1';
+
+                        const propKey = document.createElement('span');
+                        propKey.className = 'font-medium text-gray-700';
+                        propKey.textContent = `${key}: `;
+
+                        let propValue;
+                        if (typeof value === 'object' && value !== null) {
+                            propValue = document.createElement('span');
+                            propValue.className = 'text-gray-600';
+                            propValue.textContent = JSON.stringify(value);
+                        } else {
+                            propValue = document.createElement('span');
+                            propValue.className = 'text-gray-600';
+                            propValue.textContent = value;
+                        }
+
+                        propDiv.appendChild(propKey);
+                        propDiv.appendChild(propValue);
+                        card.appendChild(propDiv);
+                    }
+                });
+
+                // Add action buttons
+                const actionsDiv = document.createElement('div');
+                actionsDiv.className = 'mt-3 flex justify-end space-x-2';
+
+                const editButton = document.createElement('button');
+                editButton.className = 'px-3 py-1 bg-blue-100 text-blue-700 rounded hover:bg-blue-200 text-sm';
+                editButton.innerHTML = '<i class="fas fa-edit mr-1"></i> Edit';
+                editButton.onclick = () => editItem(item.id);
+                actionsDiv.appendChild(editButton);
+
+                const deleteButton = document.createElement('button');
+                deleteButton.className = 'px-3 py-1 bg-red-100 text-red-700 rounded hover:bg-red-200 text-sm';
+                deleteButton.innerHTML = '<i class="fas fa-trash-alt mr-1"></i> Delete';
+                deleteButton.onclick = () => deleteItem(item.id);
+                actionsDiv.appendChild(deleteButton);
+
+                card.appendChild(actionsDiv);
+                cardContainer.appendChild(card);
+            });
+
+            // Show pagination if needed
+            if (currentData.length > itemsPerPage) {
+                pagination.classList.remove('hidden');
+            } else {
+                pagination.classList.add('hidden');
+            }
+        }
+
+        // Display raw JSON view
+        function displayRawView() {
+            // Show raw view
+            rawView.classList.remove('hidden');
+            tableView.classList.add('hidden');
+            cardView.classList.add('hidden');
+
+            // Display raw JSON
+            rawJson.textContent = JSON.stringify(currentData, null, 2);
+
+            // Hide pagination in raw view
+            pagination.classList.add('hidden');
+        }
+
+        // Change view type
+        function changeView(viewType) {
+            currentView = viewType;
+            viewOptionsMenu.classList.add('hidden');
+
+            if (currentData) {
+                displayData();
+            }
+        }
+
+        // Update pagination info
+        function updatePaginationInfo() {
+            const startItem = ((currentPage - 1) * itemsPerPage) + 1;
+            const endItem = Math.min(currentPage * itemsPerPage, currentData.length);
+            paginationInfo.textContent = `Showing ${startItem} to ${endItem} of ${currentData.length} items`;
+
+            // Disable/enable pagination buttons
+            prevPageButton.disabled = currentPage === 1;
+            nextPageButton.disabled = currentPage * itemsPerPage >= currentData.length;
+        }
+
+        // Go to previous page
+        prevPageButton.addEventListener('click', function () {
+            if (currentPage > 1) {
+                currentPage--;
+                displayData();
+            }
+        });
+
+        // Go to next page
+        nextPageButton.addEventListener('click', function () {
+            if (currentPage * itemsPerPage < currentData.length) {
+                currentPage++;
+                displayData();
+            }
+        });
+
+        // Show loading state
+        function showLoadingState() {
+            loadingState.classList.remove('hidden');
+            tableView.classList.add('hidden');
+            cardView.classList.add('hidden');
+            rawView.classList.add('hidden');
+            errorState.classList.add('hidden');
+            emptyState.classList.add('hidden');
+            pagination.classList.add('hidden');
+        }
+
+        // Hide loading state
+        function hideLoadingState() {
+            loadingState.classList.add('hidden');
+        }
+
+        // Show error state
+        function showErrorState(message) {
+            errorState.classList.remove('hidden');
+            document.getElementById('error-message').textContent = message || 'There was an error fetching data from the API.';
+            loadingState.classList.add('hidden');
+            tableView.classList.add('hidden');
+            cardView.classList.add('hidden');
+            rawView.classList.add('hidden');
+            emptyState.classList.add('hidden');
+            pagination.classList.add('hidden');
+        }
+
+        // Hide error state
+        function hideErrorState() {
+            errorState.classList.add('hidden');
+        }
+
+        // Show empty state
+        function showEmptyState() {
+            emptyState.classList.remove('hidden');
+            loadingState.classList.add('hidden');
+            errorState.classList.add('hidden');
+            tableView.classList.add('hidden');
+            cardView.classList.add('hidden');
+            rawView.classList.add('hidden');
+            pagination.classList.add('hidden');
+        }
+
+        // Hide empty state
+        function hideEmptyState() {
+            emptyState.classList.add('hidden');
+        }
+
+        // Check API status
+        function checkApiStatus() {
+            const statusIndicator = document.getElementById('api-status-indicator');
+            const statusText = document.getElementById('api-status-text');
+            const lastChecked = document.getElementById('last-checked');
+
+            // Simulate API status check
+            statusIndicator.classList.remove('bg-green-500', 'bg-red-500');
+            statusIndicator.classList.add('bg-yellow-500');
+            statusText.textContent = 'Checking...';
+
+            // In a real app, this would be a fetch to your API's health endpoint
+            setTimeout(() => {
+                // Mock response - assume API is online
+                statusIndicator.classList.remove('bg-yellow-500');
+                statusIndicator.classList.add('bg-green-500');
+                statusText.textContent = 'API is online';
+                lastChecked.textContent = new Date().toLocaleTimeString();
+
+                showToast('API status checked successfully', 'success');
+            }, 1000);
+        }
+
+        // Open create modal
+        function openCreateModal() {
+            createModal.classList.remove('hidden');
+            document.getElementById('create-form').reset();
+        }
+
+        // Close create modal
+        function closeCreateModal() {
+            createModal.classList.add('hidden');
+        }
+
+        // Submit new item
+        function submitNewItem() {
+            const title = document.getElementById('item-title').value;
+            const description = document.getElementById('item-description').value;
+            const category = document.getElementById('item-category').value;
+
+            if (!title) {
+                showToast('Title is required', 'error');
+                return;
+            }
+
+            // In a real app, this would be a POST request to your API
+            const newItem = {
+                id: Math.floor(Math.random() * 10000), // Mock ID
+                title: title,
+                body: description,
+                userId: 1 // Mock user ID
+            };
+
+            // Simulate API call
+            setTimeout(() => {
+                // Add to current data if viewing the same category
+                if (currentEndpoint === category) {
+                    currentData.unshift(newItem);
+                    displayData();
+                }
+
+                closeCreateModal();
+                showToast('Item created successfully', 'success');
+            }, 500);
+        }
+
+        // Edit item (mock function)
+        function editItem(id) {
+            showToast(`Edit functionality for item ${id} would be implemented here`, 'info');
+        }
+
+        // Delete item (mock function)
+        function deleteItem(id) {
+            // In a real app, this would be a DELETE request to your API
+            if (confirm('Are you sure you want to delete this item?')) {
+                // Simulate API call
+                setTimeout(() => {
+                    // Remove from current data if exists
+                    if (currentData) {
+                        currentData = currentData.filter(item => item.id !== id);
+                        displayData();
+                    }
+
+                    showToast('Item deleted successfully', 'success');
+                }, 500);
+            }
+        }
+
+        // Show toast notification
+        function showToast(message, type) {
+            const toastIcon = document.getElementById('toast-icon');
+            const toastMessage = document.getElementById('toast-message');
+
+            // Set icon and color based on type
+            switch (type) {
+                case 'success':
+                    toastIcon.className = 'fas fa-check-circle mr-2 text-green-400';
+                    break;
+                case 'error':
+                    toastIcon.className = 'fas fa-exclamation-circle mr-2 text-red-400';
+                    break;
+                case 'info':
+                    toastIcon.className = 'fas fa-info-circle mr-2 text-blue-400';
+                    break;
+                default:
+                    toastIcon.className = 'fas fa-check-circle mr-2 text-green-400';
+            }
+
+            toastMessage.textContent = message;
+            toast.classList.add('show');
+
+            // Hide after 3 seconds
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+    </script>
+</body>
+
+</html>
